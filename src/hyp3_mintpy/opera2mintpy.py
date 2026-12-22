@@ -176,12 +176,12 @@ def disp_to_mintpy(
     path = int(ds.attrs['track_number'])
     spath = f'{path:03d}'
     crs_wkt = ds['spatial_ref'].attrs.get('crs_wkt')
-    ds = ds.rio.write_crs(crs_wkt)
-    ds = ds.set_coords('spatial_ref')
+    ds_new = ds.rio.write_crs(crs_wkt)
+    ds_new = ds_new.set_coords('spatial_ref')
     # ds = ds.rio.reproject("EPSG:4326")
-    disp = ds['displacement'].transpose('time', 'y', 'x').data.astype(np.float32)
-    times = ds.attrs['dates']
-    bperp = ds['perpendicular_baseline'].data.astype(np.float32)
+    disp = ds_new['displacement'].transpose('time', 'y', 'x').data.astype(np.float32)
+    times = ds_new.attrs['dates']
+    bperp = ds_new['perpendicular_baseline'].data.astype(np.float32)
     zero_bperp = np.zeros((bperp.shape[1], bperp.shape[2]))
 
     # Prepend zero-reference epoch if reference_time precedes the first time
@@ -192,7 +192,7 @@ def disp_to_mintpy(
 
     ny, nx = disp.shape[1:]
 
-    ts_meta = _mintpy_metadata(ds)
+    ts_meta = _mintpy_metadata(ds_new)
     ts_dsets = {
         'date': (dates.dtype, dates.shape, dates),
         'bperp': (np.float32, bperp.shape, bperp),
@@ -202,13 +202,13 @@ def disp_to_mintpy(
     print('Done with timeseries.h5 (copied data)')
 
     # 3. avgSpatialCoh.h5  (use average_temporal_coherence layer)
-    avg_coh = ds['temporal_coherence'].mean('time').data.astype(np.float32)
+    tmp_coh = ds_new['temporal_coherence'].mean('time').data.astype(np.float32)
 
     # TODO: fix these to work in blocks!
     coh_meta = ts_meta | {'FILE_TYPE': 'mask', 'UNIT': '1'}
-    coh_dsets = {'avgSpatialCoh': (np.float32, (ny, nx), avg_coh)}
-    _write_hdf5(Path(f'avgSpatialCoh_{frame}_path{spath}.h5'), coh_dsets, coh_meta)
-    print('Done with avgSpatialCoh.h5')
+    coh_dsets = {'temporalCoherence': (np.float32, (ny, nx), tmp_coh)}
+    _write_hdf5(Path(f'temporalCoherece_{frame}_path{spath}.h5'), coh_dsets, coh_meta)
+    print('Done with temporalCoherence.h5')
 
     # geometryGeo.h5
     # Download UTM DEM/LOS ENU/Layover shadow mask in `opera_utils.disp._download.py`
